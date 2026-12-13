@@ -1,0 +1,24 @@
+resources:
+  jobs:
+    aviva_github_extraction_job:
+      name: aviva_github_extraction_job
+      email_notifications:
+        on_start:
+          - batchuteja2501@gmail.com
+        on_success:
+          - batchuteja2501@gmail.com
+        on_failure:
+          - batchuteja2501@gmail.com
+      schedule:
+        quartz_cron_expression: 7 0 10 * * ?
+        timezone_id: Asia/Kolkata
+        pause_status: UNPAUSED
+      tasks:
+        - task_key: github_source
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/github_to_source
+            source: WORKSPACE
+      queue:
+        enabled: true
+      performance_target: PERFORMANCE_OPTIMIZED
+      parent_path: /Workspace/Users/batchuteja2501@gmail.com

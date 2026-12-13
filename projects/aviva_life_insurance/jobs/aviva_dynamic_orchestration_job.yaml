@@ -1,0 +1,56 @@
+resources:
+  jobs:
+    aviva_dynamic_orchestration_job:
+      name: aviva_dynamic_orchestration_job
+      email_notifications:
+        on_start:
+          - batchuteja2501@gmail.com
+        on_success:
+          - batchuteja2501@gmail.com
+        on_failure:
+          - batchuteja2501@gmail.com
+      trigger:
+        pause_status: UNPAUSED
+        file_arrival:
+          url: /Volumes/projects/aviva_life_insurance/incoming_files/source/
+          min_time_between_triggers_seconds: 60
+          wait_after_last_change_seconds: 120
+      tasks:
+        - task_key: discover_files
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/discover_files
+            source: WORKSPACE
+        - task_key: check_full_load
+          depends_on:
+            - task_key: discover_files
+          condition_task:
+            op: EQUAL_TO
+            left: "{{tasks.discover_files.values.full_load_required}}"
+            right: "true"
+        - task_key: run_full_load
+          depends_on:
+            - task_key: check_full_load
+              outcome: "true"
+          run_job_task:
+            job_id: 922133809531891
+            job_parameters:
+              file_name: "{{tasks.discover_files.values.full_load_file}}"
+        - task_key: process_incremental_files
+          depends_on:
+            - task_key: run_full_load
+            - task_key: discover_files
+          run_if: NONE_FAILED
+          for_each_task:
+            inputs: "{{tasks.discover_files.values.file_list}}"
+            concurrency: 1
+            task:
+              task_key: run_incremental_load
+              run_job_task:
+                job_id: 922133809531891
+                job_parameters:
+                  file_name: "{{input}}"
+                  load_type: INCREMENTAL
+      queue:
+        enabled: true
+      performance_target: PERFORMANCE_OPTIMIZED
+      parent_path: /Workspace/Users/batchuteja2501@gmail.com
