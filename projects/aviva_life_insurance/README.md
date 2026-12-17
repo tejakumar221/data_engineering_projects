@@ -4,7 +4,7 @@ An independent data engineering portfolio project implementing a metadata-driven
 
 The source is a **synthetic life insurance policy and premium transaction dataset**. The project demonstrates full and incremental processing, Medallion Architecture, dimensional modelling, schema evolution, dynamic orchestration and operational recovery. It is not an official implementation for any insurance company.
 
-**Execution status (13 December 2026):** Full load and incremental batches 01–04 succeeded after targeted repairs. Core data validations passed. Batches 05–10 and final GitHub publication remain pending.
+**Execution status (17 December 2026):** Full load and all ten incremental batches executed successfully, with the final scheduled run reported successful on 16 December. Manual reconciliation and data-quality checks were completed through batch 08 on 15 December. The final two batches were accepted on reported job success without repeating the manual SQL checks. The implementation is complete; final documentation updates and merge into `main` remain pending.
 
 ## 1. Project objectives
 
@@ -38,7 +38,7 @@ The source is a **synthetic life insurance policy and premium transaction datase
 | --- | ---: | ---: |
 | Full load | 1 | 28,100 |
 | Incremental loads | 10 | 45,100 (4,510 per file) |
-| Total planned | 11 | 73,200 |
+| Total dataset | 11 | 73,200 |
 
 The initial source schema has 24 columns. The dataset contains policy, policyholder, agent, coverage and payment transaction information. The business-rule, KPI and schema documents stay in the dataset repository; only CSV files are ingested.
 
@@ -128,17 +128,17 @@ Start, success and failure email notifications are configured for the extraction
 
 ### Schema evolution
 
-| Batch | Added column | Type | Status as of Dec 13 |
+| Batch | Added column | Type | Status as of Dec 17 |
 | --- | --- | --- | --- |
 | 02 | `autopay_enabled` | BOOLEAN | Verified in Bronze and Silver |
 | 04 | `customer_segment` | STRING | Verified in Bronze and Silver |
-| 06 | `payment_channel` | STRING | Pending |
-| 08 | `policy_risk_band` | STRING | Pending |
-| 10 | `renewal_flag` | BOOLEAN | Pending |
+| 06 | `payment_channel` | STRING | Verified in Bronze and Silver on Dec 14 |
+| 08 | `policy_risk_band` | STRING | Verified in Bronze and Silver on Dec 15 |
+| 10 | `renewal_flag` | BOOLEAN (planned) | Final batch execution reported successful; column not manually rechecked |
 
 ## 8. Project structure
 
-The project contains 12 implementation notebooks, three Lakeflow Jobs and an independent SQL validation query. The intended publication structure is:
+The project contains 12 implementation notebooks, three Lakeflow Jobs and an independent SQL validation asset. The repository structure is:
 
 ```text
 projects/aviva_life_insurance/
@@ -164,9 +164,11 @@ projects/aviva_life_insurance/
 └── README.md
 ```
 
-Notebook and saved-query file extensions depend on the Databricks Git export format. Job YAML export and final Git publication are pending at the time of writing.
+Notebook, job YAML and saved-query file extensions depend on the Databricks Git export format. The job configurations were exported and the initial feature branch was pushed and peer-reviewed on 13 December. The final documentation and validation-query update are being prepared for the closing commit.
 
-## 9. Actual execution results — Day 1 (13 December 2026)
+## 9. Execution history and validation results (13–16 December 2026)
+
+### Day 1 — Initial execution (13 December)
 
 The scheduled extraction, file-arrival orchestration, full load and four sequential incremental batches succeeded after repairs.
 
@@ -201,6 +203,67 @@ The scheduled extraction, file-arrival orchestration, full load and four sequent
 
 Five KPI outputs were directly reviewed. The standalone active-policy KPI output was not separately shared; 17,187 is the expected value from the status breakdown. Detailed effective-date and complete KPI reconciliation checks were deferred from the core manual validation.
 
+### Scheduled incremental executions (14–16 December)
+
+The same pipeline processed the remaining incremental files in daily pairs. Batches 05–06 and 07–08 were manually validated using the established SQL checks. For batches 09–10, the project owner reported a successful scheduled execution and elected not to repeat the manual queries.
+
+| Execution date | Files in execution | Cumulative files | Cumulative Bronze rows | Cumulative Silver rows | Evidence |
+| --- | --- | ---: | ---: | ---: | --- |
+| Dec 13 | Full load + 01–04 | 5 | 46,140 | 42,093 | Manual reconciliation |
+| Dec 14 | 05–06 | 7 | 55,160 | 49,185 | Manual reconciliation |
+| Dec 15 | 07–08 | 9 | 64,180 | 56,276 | Manual reconciliation |
+| Dec 16 | 09–10 | 11 (reported) | 73,200 (expected) | Not rechecked | Successful scheduled execution reported |
+
+Each incremental CSV contains 4,510 source records. Through batch 08, all nine files matched their expected Bronze row counts. Silver contains fewer records because validation, deduplication and updates consolidate source observations into the latest accepted transaction records. The raw dataset total is 73,200 records; this is not a measured final Bronze table count.
+
+On Dec 14, GitHub extraction completed in 37 seconds. The sequential incremental For Each task completed in 5m 05s; batch 05 took 2m 43s and batch 06 took 2m 19s. The processing job screenshots showed successful incremental, dimension, fact, KPI and watermark tasks, with the full-load branch correctly excluded.
+
+### Data quality, schema and dimensional modelling
+
+| Check | Dec 14 (through batch 06) | Dec 15 (through batch 08) |
+| --- | ---: | ---: |
+| Files registered as SUCCESS | 7 | 9 |
+| Silver total records | 49,185 | 56,276 |
+| Distinct transaction IDs | 49,185 | 56,276 |
+| Duplicate or NULL transaction IDs | 0 | 0 |
+| Added columns verified in both layers | 3 | 4 |
+| Policy dimension total versions / unique surrogate keys | 24,364 | 28,166 |
+| Policy dimension distinct business keys / active versions | 20,739 | 23,326 |
+| Policy historical versions | 3,625 | 4,840 |
+| Policyholder dimension total versions / unique surrogate keys | 10,152 | 11,669 |
+| Policyholder dimension distinct business keys / active versions | 8,731 | 9,789 |
+| Policyholder historical versions | 1,421 | 1,880 |
+| Watermark (UTC) | 2026-10-06 20:59:56 | 2026-10-08 20:59:48 |
+| Watermark equals Silver MAX(last_updated) | Yes | Yes |
+
+The aggregate SCD2 checks passed for both dimensions on both dates: total rows equalled distinct surrogate keys and active plus historical rows; active-row counts equalled distinct business-key counts. These aggregate checks do not independently establish the absence of overlapping effective-date ranges or multiple active versions for every individual key.
+
+On Dec 15, Bronze and Silver each contained 32 columns: 24 original source fields, four ingestion metadata fields and four evolved fields. Their column names, ordinal positions and types matched. The schema validation was improved to query `information_schema.columns` without a hardcoded list of evolved column names, avoiding false missing-column results caused by spelling errors.
+
+### Gold KPI results
+
+| Metric | Dec 14 (through batch 06) | Dec 15 (through batch 08) |
+| --- | ---: | ---: |
+| Active policies | 19,285 | 21,432 |
+| Total premium collected | 121,958,539.00 | 140,604,708.18 |
+| August 2026 premium | 14,876,675.00 | 15,148,875.00 |
+| September 2026 premium | 70,514,682.20 | 72,059,674.20 |
+| October 2026 premium | 36,567,181.80 | 53,396,158.98 |
+| ENDOWMENT premium | 30,766,633.32 | 35,125,770.20 |
+| ULIP premium | 30,764,834.80 | 35,671,413.42 |
+| WHOLE_LIFE premium | 30,201,423.88 | 34,776,055.16 |
+| TERM_LIFE premium | 30,225,647.00 | 35,031,469.40 |
+| Branches represented | 80 | 80 |
+| Policies by status — ACTIVE | 19,285 | 21,432 |
+| Policies by status — LAPSED | 512 | 662 |
+| Policies by status — SUSPENDED | 483 | 618 |
+| Policies by status — CANCELLED | 459 | 614 |
+| Total current policies | 20,739 | 23,326 |
+
+All six KPI outputs were reviewed on Dec 14 and Dec 15. Monthly and coverage totals reconcile with the overall premium at two decimal places. The sum of policy-status counts matches the active-version count in `dim_policy`, and the ACTIVE status count matches the standalone active-policy KPI. Premiums are shown to two decimal places; the implementation uses DOUBLE and can display floating-point precision artifacts.
+
+The figures above are the latest manually verified analytical results, not the final batch 10 results. Exact final Silver counts, the final evolved schema, final KPI values and final watermark were not manually rechecked on Dec 16. The final run was accepted on reported job success, not on a new full manual data reconciliation.
+
 ## 10. Runtime troubleshooting
 
 | Issue encountered | Resolution |
@@ -219,27 +282,36 @@ All six corrections passed the Day 1 execution. Batch 03's KPI task took unusual
 1. Clone the project repository into a Databricks Git folder and select the project branch.
 2. Create or configure the Unity Catalog catalog, schema, Volume and control tables using the implementation notebooks and setup requirements.
 3. Configure the dataset API path and appropriate access permissions. Use secure credential handling if authentication is required; do not hardcode secrets.
-4. Recreate the three jobs using their configuration files once exported. Remap workspace notebook paths and nested Run Job IDs to the target workspace.
+4. Recreate the three jobs using their exported configuration files. Remap workspace notebook paths and nested Run Job IDs to the target workspace.
 5. Configure the scheduled and file-arrival triggers, job parameters, task dependencies and local notification recipients. Initially keep triggers paused while verifying configuration.
 6. Release the full-load CSV and incremental files in order. Run extraction and verify the orchestration and control state before enabling unattended operation.
 7. Use `validations/final_validation` and the notebook checks to verify the data and processing outcome.
 
 A compatible Databricks environment with Unity Catalog, Serverless compute, external GitHub access and the necessary permissions is required. Job YAMLs may require workspace-specific adjustments; they are not assumed to be directly portable.
 
-## 12. Current scope and next steps
+## 12. Implementation scope and project closure
 
 The implemented pipeline is batch-only. Historical as-of Fact key lookup, reconstruction of every within-batch SCD2 change, automated FAILED control-row logging, atomic source publishing and fully automated rejection reconciliation are outside the current implementation. Invalid payment dates converted by `try_cast` become NULL in Bronze; the original CSV remains available. Watermark and SUCCESS updates are separate operations, not a single cross-table transaction.
 
-| Planned execution | Status |
-| --- | --- |
-| December 13: full load and batches 01–04 | Succeeded |
-| December 14: batches 05–06 | Pending |
-| December 15: batches 07–08 | Pending |
-| December 16: batches 09–10 | Pending |
-| Job YAML export and SQL query publication | Pending |
-| Feature-branch push, peer review and merge into main | Pending |
+### Project completion and publication status (17 December 2026)
 
-The complete eleven-file acceptance test has not yet finished. Update this README with the remaining verified results as they become available.
+| Milestone | Status |
+| --- | --- |
+| December 13: full load and batches 01–04 | Succeeded; manually validated |
+| December 14: batches 05–06 | Succeeded; manually validated |
+| December 15: batches 07–08 | Succeeded; manually validated |
+| December 16: batches 09–10 | Scheduled execution reported successful; manual checks not repeated |
+| Three job YAML configurations | Exported |
+| Initial feature-branch commit and push | Completed on Dec 13 |
+| Initial pull request and peer approval | Completed on Dec 13 |
+| Final technical portfolio PDF | Prepared on Dec 17 |
+| Final README and reusable schema-validation SQL | Documentation update in progress |
+| Final commit, push and renewed review if required | Pending |
+| Merge into `main` and publication verification | Pending |
+
+The planned batch execution sequence is complete based on the reported final run. Manual data-quality evidence covers the full load and batches 01–08. Successful job execution and complete manual reconciliation are distinct; no unobserved final output statistics are presented as measured results. No additional pipeline reruns or repetitive manual validations are planned for project closure.
+
+The remaining work is version control and publication: save the final README, update the existing validation asset with the reusable schema query, review the changes, commit and push the feature branch, obtain renewed approval if required, and merge into `main` after review.
 
 ---
 
