@@ -1,0 +1,98 @@
+resources:
+  jobs:
+    aviva_file_processing_job:
+      name: aviva_file_processing_job
+      tasks:
+        - task_key: check_load_type
+          condition_task:
+            op: EQUAL_TO
+            left: "{{job.parameters.load_type}}"
+            right: FULL
+        - task_key: source_to_bronze_to_silver
+          depends_on:
+            - task_key: check_load_type
+              outcome: "true"
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/source_to_bronze_to_silver
+            base_parameters:
+              full_load_file: "{{job.parameters.file_name}}"
+            source: WORKSPACE
+        - task_key: stage_file
+          depends_on:
+            - task_key: check_load_type
+              outcome: "false"
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/stage_file
+            base_parameters:
+              incremental_load: "{{job.parameters.file_name}}"
+            source: WORKSPACE
+        - task_key: incremental_merge
+          depends_on:
+            - task_key: stage_file
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/incremental_merge
+            base_parameters:
+              incremental_load: "{{job.parameters.file_name}}"
+            source: WORKSPACE
+        - task_key: dim_agent
+          depends_on:
+            - task_key: source_to_bronze_to_silver
+            - task_key: incremental_merge
+          run_if: NONE_FAILED
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/dim_agent
+            source: WORKSPACE
+        - task_key: dim_coverage
+          depends_on:
+            - task_key: source_to_bronze_to_silver
+            - task_key: incremental_merge
+          run_if: NONE_FAILED
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/dim_coverage
+            source: WORKSPACE
+        - task_key: dim_policy
+          depends_on:
+            - task_key: incremental_merge
+            - task_key: source_to_bronze_to_silver
+          run_if: NONE_FAILED
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/dim_policy
+            source: WORKSPACE
+        - task_key: dim_policyholder
+          depends_on:
+            - task_key: source_to_bronze_to_silver
+            - task_key: incremental_merge
+          run_if: NONE_FAILED
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/dim_policyholder
+            source: WORKSPACE
+        - task_key: fact_policy_transactions
+          depends_on:
+            - task_key: dim_policy
+            - task_key: dim_policyholder
+            - task_key: dim_agent
+            - task_key: dim_coverage
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/fact_policy_transactions
+            source: WORKSPACE
+        - task_key: gold_kpi
+          depends_on:
+            - task_key: fact_policy_transactions
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/gold_kpi
+            source: WORKSPACE
+        - task_key: watermark
+          depends_on:
+            - task_key: gold_kpi
+          notebook_task:
+            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/watermark
+            source: WORKSPACE
+      queue:
+        enabled: true
+      parameters:
+        - name: load_type
+          default: FULL
+        - name: file_name
+          default: life_insurance_policies_full_load.csv
+      performance_target: PERFORMANCE_OPTIMIZED
+      parent_path: /Workspace/Users/batchuteja2501@gmail.com
