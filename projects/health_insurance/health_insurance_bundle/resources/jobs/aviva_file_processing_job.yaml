@@ -1,7 +1,7 @@
 resources:
   jobs:
-    aviva_file_processing_job:
-      name: aviva_file_processing_job
+    health_insurance_file_processing_job:
+      name: health_insurance_file_processing_job
       tasks:
         - task_key: check_load_type
           condition_task:
@@ -13,7 +13,7 @@ resources:
             - task_key: check_load_type
               outcome: "true"
           notebook_task:
-            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/source_to_bronze_to_silver
+            notebook_path: ../../src/notebooks/source_to_bronze_to_silver.ipynb
             base_parameters:
               full_load_file: "{{job.parameters.file_name}}"
             source: WORKSPACE
@@ -22,7 +22,7 @@ resources:
             - task_key: check_load_type
               outcome: "false"
           notebook_task:
-            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/stage_file
+            notebook_path: ../../src/notebooks/stage_file.ipynb
             base_parameters:
               incremental_load: "{{job.parameters.file_name}}"
             source: WORKSPACE
@@ -30,7 +30,7 @@ resources:
           depends_on:
             - task_key: stage_file
           notebook_task:
-            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/incremental_merge
+            notebook_path: ../../src/notebooks/incremental_merge.ipynb
             base_parameters:
               incremental_load: "{{job.parameters.file_name}}"
             source: WORKSPACE
@@ -40,7 +40,7 @@ resources:
             - task_key: incremental_merge
           run_if: NONE_FAILED
           notebook_task:
-            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/dim_agent
+            notebook_path: ../../src/notebooks/dim_agent.ipynb
             source: WORKSPACE
         - task_key: dim_coverage
           depends_on:
@@ -48,7 +48,7 @@ resources:
             - task_key: incremental_merge
           run_if: NONE_FAILED
           notebook_task:
-            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/dim_coverage
+            notebook_path: ../../src/notebooks/dim_coverage.ipynb
             source: WORKSPACE
         - task_key: dim_policy
           depends_on:
@@ -56,7 +56,7 @@ resources:
             - task_key: source_to_bronze_to_silver
           run_if: NONE_FAILED
           notebook_task:
-            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/dim_policy
+            notebook_path: ../../src/notebooks/dim_policy.ipynb
             source: WORKSPACE
         - task_key: dim_policyholder
           depends_on:
@@ -64,7 +64,7 @@ resources:
             - task_key: incremental_merge
           run_if: NONE_FAILED
           notebook_task:
-            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/dim_policyholder
+            notebook_path: ../../src/notebooks/dim_policyholder.ipynb
             source: WORKSPACE
         - task_key: fact_policy_transactions
           depends_on:
@@ -73,19 +73,19 @@ resources:
             - task_key: dim_agent
             - task_key: dim_coverage
           notebook_task:
-            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/fact_policy_transactions
+            notebook_path: ../../src/notebooks/fact_policy_transactions.ipynb
             source: WORKSPACE
         - task_key: gold_kpi
           depends_on:
             - task_key: fact_policy_transactions
           notebook_task:
-            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/gold_kpi
+            notebook_path: ../../src/notebooks/gold_kpi.ipynb
             source: WORKSPACE
         - task_key: watermark
           depends_on:
             - task_key: gold_kpi
           notebook_task:
-            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/watermark
+            notebook_path: ../../src/notebooks/watermark.ipynb
             source: WORKSPACE
       queue:
         enabled: true
@@ -94,5 +94,11 @@ resources:
           default: FULL
         - name: file_name
           default: life_insurance_policies_full_load.csv
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+        - name: volume
+          default: ${var.volume}
       performance_target: PERFORMANCE_OPTIMIZED
-      parent_path: /Workspace/Users/batchuteja2501@gmail.com
+      

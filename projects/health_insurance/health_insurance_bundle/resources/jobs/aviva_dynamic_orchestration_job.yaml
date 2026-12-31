@@ -1,24 +1,24 @@
 resources:
   jobs:
-    aviva_dynamic_orchestration_job:
-      name: aviva_dynamic_orchestration_job
+    health_insurance_dynamic_orchestration_job:
+      name: health_insurance_dynamic_orchestration_job
       email_notifications:
         on_start:
-          - batchuteja2501@gmail.com
+          - ${var.notification_email}
         on_success:
-          - batchuteja2501@gmail.com
+          - ${var.notification_email}
         on_failure:
-          - batchuteja2501@gmail.com
+          - ${var.notification_email}
       trigger:
-        pause_status: UNPAUSED
+        pause_status: PAUSED
         file_arrival:
-          url: /Volumes/projects/aviva_life_insurance/incoming_files/source/
+          url: /Volumes/${var.catalog}/${var.schema}/${var.volume}/source/
           min_time_between_triggers_seconds: 60
           wait_after_last_change_seconds: 120
       tasks:
         - task_key: discover_files
           notebook_task:
-            notebook_path: /Workspace/Data_Engineering_Projects/data_engineering_projects/projects/aviva_life_insurance/notebooks/discover_files
+            notebook_path: ../../src/notebooks/discover_files.ipynb
             source: WORKSPACE
         - task_key: check_full_load
           depends_on:
@@ -32,7 +32,7 @@ resources:
             - task_key: check_full_load
               outcome: "true"
           run_job_task:
-            job_id: 922133809531891
+            job_id: ${resources.jobs.health_insurance_file_processing_job.id}
             job_parameters:
               file_name: "{{tasks.discover_files.values.full_load_file}}"
         - task_key: process_incremental_files
@@ -46,11 +46,18 @@ resources:
             task:
               task_key: run_incremental_load
               run_job_task:
-                job_id: 922133809531891
+                job_id: ${resources.jobs.health_insurance_file_processing_job.id}
                 job_parameters:
                   file_name: "{{input}}"
                   load_type: INCREMENTAL
       queue:
         enabled: true
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+        - name: volume
+          default: ${var.volume}
       performance_target: PERFORMANCE_OPTIMIZED
-      parent_path: /Workspace/Users/batchuteja2501@gmail.com
+      
