@@ -1,0 +1,31 @@
+resources:
+  jobs:
+    health_insurance_github_extraction_job:
+      name: health_insurance_github_extraction_job
+      email_notifications:
+        on_start:
+          - ${var.notification_email}
+        on_success:
+          - ${var.notification_email}
+        on_failure:
+          - ${var.notification_email}
+      schedule:
+        quartz_cron_expression: 7 0 10 * * ?
+        timezone_id: Asia/Kolkata
+        pause_status: PAUSED
+      tasks:
+        - task_key: github_source
+          notebook_task:
+            notebook_path: ../../src/notebooks/github_to_source.ipynb
+            source: WORKSPACE
+      queue:
+        enabled: true
+      performance_target: PERFORMANCE_OPTIMIZED
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+        - name: volume
+          default: ${var.volume}
+      
