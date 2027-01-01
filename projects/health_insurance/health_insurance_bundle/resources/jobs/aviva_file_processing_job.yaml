@@ -2,6 +2,7 @@ resources:
   jobs:
     health_insurance_file_processing_job:
       name: health_insurance_file_processing_job
+      description: Processes full and incremental insurance policy files
       tasks:
         - task_key: check_load_type
           condition_task:
